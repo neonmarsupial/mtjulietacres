@@ -1,0 +1,60 @@
+[
+  {
+    "id": "rc-37122-001",
+    "formattedAddress": "1234 Rural Ln, Mt. Juliet, TN 37122",
+    "city": "Mt. Juliet",
+    "state": "TN",
+    "zipCode": "37122",
+    "price": 2650,
+    "bedrooms": 3,
+    "bathrooms": 2.5,
+    "squareFootage": 2100,
+    "lotSize": 65340,
+    "propertyType": "Single Family",
+    "status": "Active",
+    "listedDate": "2026-12-29T12:00:00.000Z"
+  },
+  {
+    "id": "rc-37122-002",
+    "formattedAddress": "5678 Oak Ridge Rd, Mt. Juliet, TN 37122",
+    "city": "Mt. Juliet",
+    "state": "TN",
+    "zipCode": "37122",
+    "price": 2400,
+    "bedrooms": 4,
+    "bathrooms": 2,
+    "squareFootage": 1950,
+    "lotSize": null,
+    "propertyType": "Single Family",
+    "status": "Active",
+    "listedDate": "2026-12-28T15:00:00.000Z"
+  },
+  {
+    "id": "rc-37122-003",
+    "formattedAddress": "910 Small Lot Ct, Mt. Juliet, TN 37122",
+    "city": "Mt. Juliet",
+    "state": "TN",
+    "zipCode": "37122",
+    "price": 2200,
+    "bedrooms": 3,
+    "bathrooms": 2,
+    "squareFootage": 1600,
+    "lotSize": 10000,
+    "propertyType": "Single Family",
+    "status": "Active"
+  },
+  {
+    "id": "rc-37122-004",
+    "formattedAddress": "1122 Two Bed Dr, Mt. Juliet, TN 37122",
+    "city": "Mt. Juliet",
+    "state": "TN",
+    "zipCode": "37122",
+    "price": 1800,
+    "bedrooms": 2,
+    "bathrooms": 2,
+    "squareFootage": 1200,
+    "lotSize": 87120,
+    "propertyType": "Single Family",
+    "status": "Active"
+  }
+]
