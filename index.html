@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>37122 Rental Tracker</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --text: #182026;
+      --muted: #5c7080;
+      --border: #d8e1e8;
+      --accent: #0f6fff;
+      --ok-bg: #e6f4ea;
+      --ok-text: #137333;
+      --warn-bg: #fef7e0;
+      --warn-text: #b06000;
+      --new-bg: #e8f0fe;
+      --new-text: #1967d2;
+      --err-bg: #fce8e6;
+      --err-text: #c5221f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 1.25rem;
+    }
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.35rem;
+    }
+    .meta {
+      color: var(--muted);
+      font-size: 0.875rem;
+    }
+    main {
+      padding: 1.25rem;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: center;
+      margin-bottom: 1rem;
+      background: var(--surface);
+      padding: 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    input[type="search"] {
+      flex: 1 1 240px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    label.toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.875rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .status-bar {
+      font-size: 0.875rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+    .error-box {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid #f5c2c0;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 0.9rem;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 0.5rem;
+    }
+    .price {
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .address {
+      font-weight: 600;
+      font-size: 0.98rem;
+    }
+    .details {
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+    }
+    .badge-verified { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-unverified { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-new { background: var(--new-bg); color: var(--new-text); }
+    .badge-updated { background: #f3e8fd; color: #7627bb; }
+    .card-link {
+      margin-top: auto;
+      padding-top: 0.4rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .card-link:hover { text-decoration: underline; }
+    .empty {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      padding: 2rem;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>37122 Rental Tracker</h1>
+      <div class="meta" id="meta-line">Loading listings...</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div id="error-container"></div>
+
+    <section class="controls" aria-label="Filters">
+      <input
+        type="search"
+        id="search-input"
+        placeholder="Search address, city, or property type (Esc to clear)"
+        maxlength="100"
+        autocomplete="off"
+      />
+      <label class="toggle">
+        <input type="checkbox" id="toggle-unverified" checked />
+        Show unverified acreage
+      </label>
+      <label class="toggle">
+        <input type="checkbox" id="toggle-recent" />
+        New / Updated (24h)
+      </label>
+    </section>
+
+    <div class="status-bar" id="count-line"></div>
+    <section class="grid" id="listings-grid" aria-live="polite"></section>
+  </main>
+
+  <script>
+    (function () {
+      const DAY_MS = 24 * 60 * 60 * 1000;
+      let allListings = [];
+      let debounceTimer = null;
+
+      const metaLine = document.getElementById("meta-line");
+      const countLine = document.getElementById("count-line");
+      const grid = document.getElementById("listings-grid");
+      const errorContainer = document.getElementById("error-container");
+      const searchInput = document.getElementById("search-input");
+      const toggleUnverified = document.getElementById("toggle-unverified");
+      const toggleRecent = document.getElementById("toggle-recent");
+
+      function isRecent(isoStr) {
+        if (!isoStr) return false;
+        const ts = Date.parse(isoStr);
+        if (Number.isNaN(ts)) return false;
+        return Date.now() - ts <= DAY_MS;
+      }
+
+      function safeHttpsUrl(url) {
+        if (typeof url !== "string") return null;
+        try {
+          const parsed = new URL(url);
+          return parsed.protocol === "https:" ? parsed.href : null;
+        } catch {
+          return null;
+        }
+      }
+
+      function showError(message) {
+        errorContainer.textContent = "";
+        const box = document.createElement("div");
+        box.className = "error-box";
+        box.textContent = message;
+        errorContainer.appendChild(box);
+      }
+
+      function createBadge(text, className) {
+        const span = document.createElement("span");
+        span.className = "badge " + className;
+        span.textContent = text;
+        return span;
+      }
+
+      function renderCard(item) {
+        const card = document.createElement("article");
+        card.className = "card";
+
+        const top = document.createElement("div");
+        top.className = "card-top";
+
+        const price = document.createElement("div");
+        price.className = "price";
+        price.textContent = typeof item.price === "number"
+          ? "$" + item.price.toLocaleString() + "/mo"
+          : "Price N/A";
+
+        const type = document.createElement("span");
+        type.className = "details";
+        type.textContent = item.propertyType || "Rental";
+
+        top.appendChild(price);
+        top.appendChild(type);
+
+        const addr = document.createElement("div");
+        addr.className = "address";
+        addr.textContent = item.address || "Address unavailable";
+
+        const details = document.createElement("div");
+        details.className = "details";
+        const sqftText = typeof item.squareFootage === "number"
+          ? " • " + item.squareFootage.toLocaleString() + " sq ft"
+          : "";
+        details.textContent =
+          item.bedrooms + " bd • " + item.bathrooms + " ba" + sqftText;
+
+        const badges = document.createElement("div");
+        badges.className = "badges";
+
+        if (item.acreageStatus === "verified" && typeof item.acres === "number") {
+          badges.appendChild(
+            createBadge(item.acres + " acres", "badge-verified")
+          );
+        } else {
+          badges.appendChild(
+            createBadge("Unverified acreage", "badge-unverified")
+          );
+        }
+
+        if (isRecent(item.createdAt)) {
+          badges.appendChild(createBadge("New", "badge-new"));
+        } else if (
+          item.changeType === "updated" && isRecent(item.updatedAt)
+        ) {
+          badges.appendChild(createBadge("Updated", "badge-updated"));
+        }
+
+        card.appendChild(top);
+        card.appendChild(addr);
+        card.appendChild(details);
+        card.appendChild(badges);
+
+        const safeUrl = safeHttpsUrl(item.searchUrl);
+        if (safeUrl) {
+          const link = document.createElement("a");
+          link.className = "card-link";
+          link.href = safeUrl;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "Search listing details →";
+          card.appendChild(link);
+        }
+
+        return card;
+      }
+
+      function render() {
+        const query = searchInput.value.trim().slice(0, 100).toLowerCase();
+        const showUnverified = toggleUnverified.checked;
+        const onlyRecent = toggleRecent.checked;
+
+        const filtered = allListings.filter(function (item) {
+          if (!showUnverified && item.acreageStatus !== "verified") {
+            return false;
+          }
+          if (onlyRecent) {
+            const isNew = isRecent(item.createdAt);
+            const isUpd = item.changeType === "updated" && isRecent(item.updatedAt);
+            if (!isNew && !isUpd) return false;
+          }
+          if (query) {
+            const haystack = [
+              item.address || "",
+              item.city || "",
+              item.propertyType || ""
+            ].join(" ").toLowerCase();
+            if (!haystack.includes(query)) return false;
+          }
+          return true;
+        });
+
+        grid.textContent = "";
+        countLine.textContent =
+          "Showing " + filtered.length + " of " + allListings.length + " qualifying listing(s) (3+ bed, 2+ bath).";
+
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "empty";
+          empty.textContent = "No listings match the current filters.";
+          grid.appendChild(empty);
+          return;
+        }
+
+        const fragment = document.createDocumentFragment();
+        filtered.forEach(function (item) {
+          fragment.appendChild(renderCard(item));
+        });
+        grid.appendChild(fragment);
+      }
+
+      async function loadListings() {
+        try {
+          const res = await fetch("./listings.json", { cache: "no-store" });
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status);
+          }
+          const data = await res.json();
+          if (!data || typeof data.listings !== "object") {
+            throw new Error("Invalid listings.json schema.");
+          }
+
+          const meta = data.metadata || {};
+          metaLine.textContent =
+            "ZIP " + (meta.zipCode || "37122") +
+            " • Last updated: " + (meta.lastUpdated || "Not yet synced") +
+            " • Source: " + (meta.source || "RentCast API");
+
+          allListings = Object.values(data.listings).sort(function (a, b) {
+            const da = Date.parse(a.updatedAt || a.createdAt || "") || 0;
+            const db = Date.parse(b.updatedAt || b.createdAt || "") || 0;
+            return db - da;
+          });
+          render();
+        } catch (err) {
+          metaLine.textContent = "Unable to load data.";
+          showError("Failed to load ./listings.json (" + err.message + "). Please try again later.");
+        }
+      }
+
+      searchInput.addEventListener("input", function () {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(render, 150);
+      });
+
+      searchInput.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          searchInput.value = "";
+          render();
+        }
+      });
+
+      toggleUnverified.addEventListener("change", render);
+      toggleRecent.addEventListener("change", render);
+
+      loadListings();
+    })();
+  </script>
+</body>
+</html>
