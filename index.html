@@ -60,12 +60,17 @@
       border: 1px solid var(--border);
       border-radius: 8px;
     }
-    input[type="search"] {
-      flex: 1 1 240px;
+    input[type="search"],
+    select {
       padding: 0.5rem 0.75rem;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 0.95rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+    input[type="search"] {
+      flex: 1 1 240px;
     }
     label.toggle {
       display: inline-flex;
@@ -165,7 +170,7 @@
   <main class="wrap">
     <div id="error-container"></div>
 
-    <section class="controls" aria-label="Filters">
+    <section class="controls" aria-label="Filters and sorting">
       <input
         type="search"
         id="search-input"
@@ -173,6 +178,15 @@
         maxlength="100"
         autocomplete="off"
       />
+      <select id="sort-select" aria-label="Sort listings">
+        <option value="recent">Sort: Recently updated</option>
+        <option value="price-asc">Price: Low → High</option>
+        <option value="price-desc">Price: High → Low</option>
+        <option value="lot-desc">Lot size: Largest → Smallest</option>
+        <option value="lot-asc">Lot size: Smallest → Largest</option>
+        <option value="sqft-desc">Sq ft: Largest → Smallest</option>
+        <option value="sqft-asc">Sq ft: Smallest → Largest</option>
+      </select>
       <label class="toggle">
         <input type="checkbox" id="toggle-unverified" checked />
         Show unverified acreage
@@ -198,6 +212,7 @@
       const grid = document.getElementById("listings-grid");
       const errorContainer = document.getElementById("error-container");
       const searchInput = document.getElementById("search-input");
+      const sortSelect = document.getElementById("sort-select");
       const toggleUnverified = document.getElementById("toggle-unverified");
       const toggleRecent = document.getElementById("toggle-recent");
 
@@ -216,6 +231,40 @@
         } catch {
           return null;
         }
+      }
+
+      function compareNullable(a, b, direction) {
+        const aMissing = typeof a !== "number" || Number.isNaN(a);
+        const bMissing = typeof b !== "number" || Number.isNaN(b);
+        if (aMissing && bMissing) return 0;
+        if (aMissing) return 1;
+        if (bMissing) return -1;
+        return direction === "asc" ? a - b : b - a;
+      }
+
+      function sortListings(items, mode) {
+        return items.slice().sort(function (a, b) {
+          switch (mode) {
+            case "price-asc":
+              return compareNullable(a.price, b.price, "asc");
+            case "price-desc":
+              return compareNullable(a.price, b.price, "desc");
+            case "lot-desc":
+              return compareNullable(a.acres, b.acres, "desc");
+            case "lot-asc":
+              return compareNullable(a.acres, b.acres, "asc");
+            case "sqft-desc":
+              return compareNullable(a.squareFootage, b.squareFootage, "desc");
+            case "sqft-asc":
+              return compareNullable(a.squareFootage, b.squareFootage, "asc");
+            case "recent":
+            default: {
+              const da = Date.parse(a.updatedAt || a.createdAt || "") || 0;
+              const db = Date.parse(b.updatedAt || b.createdAt || "") || 0;
+              return db - da;
+            }
+          }
+        });
       }
 
       function showError(message) {
@@ -330,11 +379,13 @@
           return true;
         });
 
+        const sorted = sortListings(filtered, sortSelect.value);
+
         grid.textContent = "";
         countLine.textContent =
-          "Showing " + filtered.length + " of " + allListings.length + " qualifying listing(s) (3+ bed, 2+ bath).";
+          "Showing " + sorted.length + " of " + allListings.length + " qualifying listing(s) (3+ bed, 2+ bath).";
 
-        if (filtered.length === 0) {
+        if (sorted.length === 0) {
           const empty = document.createElement("div");
           empty.className = "empty";
           empty.textContent = "No listings match the current filters.";
@@ -343,7 +394,7 @@
         }
 
         const fragment = document.createDocumentFragment();
-        filtered.forEach(function (item) {
+        sorted.forEach(function (item) {
           fragment.appendChild(renderCard(item));
         });
         grid.appendChild(fragment);
@@ -366,11 +417,7 @@
             " • Last updated: " + (meta.lastUpdated || "Not yet synced") +
             " • Source: " + (meta.source || "RentCast API");
 
-          allListings = Object.values(data.listings).sort(function (a, b) {
-            const da = Date.parse(a.updatedAt || a.createdAt || "") || 0;
-            const db = Date.parse(b.updatedAt || b.createdAt || "") || 0;
-            return db - da;
-          });
+          allListings = Object.values(data.listings);
           render();
         } catch (err) {
           metaLine.textContent = "Unable to load data.";
@@ -390,6 +437,7 @@
         }
       });
 
+      sortSelect.addEventListener("change", render);
       toggleUnverified.addEventListener("change", render);
       toggleRecent.addEventListener("change", render);
 
