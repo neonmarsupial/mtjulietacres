@@ -1,0 +1,76 @@
+name: Update Rental Listings
+
+on:
+  schedule:
+    # Runs daily at 12:00 UTC (6:00 AM CST / 7:00 AM CDT)
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run against tests/sample_response.json without calling RentCast or committing"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: update-listings
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax & contract checks
+        run: |
+          python -m py_compile update_listings.py
+          python -m unittest discover -s tests -v
+
+      - name: Run ingestion script
+        env:
+          RENTCAST_API_KEY: ${{ secrets.RENTCAST_API_KEY }}
+        run: |
+          if [ "${{ github.event.inputs.dry_run }}" = "true" ]; then
+            python update_listings.py --dry-run
+          else
+            python update_listings.py
+          fi
+
+      - name: Commit updated listings.json if changed
+        id: commit
+        if: github.event.inputs.dry_run != 'true'
+        run: |
+          if [ -z "$(git status --porcelain listings.json)" ]; then
+            echo "No changes to listings.json."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add listings.json
+            git commit -m "chore: update 37122 rental listings"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Send ntfy.sh push notification
+        if: steps.commit.outputs.changed == 'true' && env.NTFY_TOPIC != '' && hashFiles('.notify_message.txt') != ''
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          curl -fsS \
+            -H "Title: 37122 Rental Update" \
+            -H "Priority: default" \
+            --data-binary @.notify_message.txt \
+            "https://ntfy.sh/${NTFY_TOPIC}"
